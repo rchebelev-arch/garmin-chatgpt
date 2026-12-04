@@ -70,20 +70,24 @@ _mcp_app = mcp.streamable_http_app()
 
 
 class ProtectedMCPApp:
-    """Authenticate each request, independently of any browser or MCP session."""
+    """Accept the bridge token or delegate to the configured OAuth app."""
+
+    def __init__(self, oauth_app=None):
+        self.oauth_app = oauth_app
 
     async def __call__(self, scope, receive, send):
         token = os.environ.get("API_TOKEN", "")
         supplied = Headers(scope=scope).get("authorization", "")
-        if not token or not secrets.compare_digest(supplied.encode(), f"Bearer {token}".encode()):
-            response = JSONResponse(
-                {"detail": "Unauthorized"},
-                status_code=401,
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-            await response(scope, receive, send)
+        if token and secrets.compare_digest(supplied.encode(), f"Bearer {token}".encode()):
+            await _mcp_app(scope, receive, send)
             return
-        await _mcp_app(scope, receive, send)
+        if self.oauth_app is not None:
+            await self.oauth_app(scope, receive, send)
+            return
 
-
-protected_mcp_app = ProtectedMCPApp()
+        response = JSONResponse(
+            {"detail": "Unauthorized"},
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+        await response(scope, receive, send)

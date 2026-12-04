@@ -42,3 +42,20 @@ bearer_token_env_var = "GARMIN_BRIDGE_TOKEN"
 Задайте `GARMIN_BRIDGE_TOKEN` в окружении, из которого запускается Codex, со значением `API_TOKEN` из Railway. После перезапуска клиента настройка используется в новых чатах этого клиента. Этот способ требует, чтобы клиент Codex мог передавать Bearer-токен из своей конфигурации.
 
 Инструменты доступны только для чтения. Для конкретной ночи используется `get_garmin_sleep`, который возвращает подробный ответ Garmin за один день. `get_garmin_sleep_history` возвращает сводки за период. `list_garmin_activities` поддерживает пагинацию, а `get_garmin_activity` возвращает данные по ID тренировки. Доступные поля зависят от того, что записало устройство и что отдаёт Garmin Personal API.
+
+## Подключение в браузере через GitHub OAuth
+
+Сервер принимает OAuth-токены ChatGPT после входа владельца через GitHub.
+Разрешён только аккаунт GitHub `rchebelev-arch` (ID `355754084`).
+
+1. Создайте **GitHub App** на странице [Developer settings](https://github.com/settings/apps/new).
+   Укажите адрес сервиса как **Homepage URL** и адрес с путём `/auth/callback` как **Callback URL**.
+   Включите **Expire user authorization tokens**, оставьте разрешения репозиториев и аккаунта пустыми
+   и выключите **Webhook → Active**. Устанавливать GitHub App в репозиторий не требуется.
+2. Добавьте постоянный volume в Railway с точкой монтирования `/data`.
+3. Укажите переменные `GARMIN_GITHUB_CLIENT_ID` и `GARMIN_GITHUB_CLIENT_SECRET` из GitHub App
+   и `FASTMCP_HOME=/data/fastmcp` в Railway, затем разверните сервис.
+   Подключения OAuth хранятся на volume в зашифрованном виде. Существующие переменные
+   `API_TOKEN` и `GARMIN_API_KEY` остаются обязательными для чтения данных.
+4. В ChatGPT используйте URL сервиса с путём `/mcp` и режим **OAuth**.
+   Авторизуйте подключение через GitHub. Данные Garmin читаются через его Personal API.

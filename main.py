@@ -1,5 +1,6 @@
 """Read-only Garmin Connect API. Uses the official Garmin Connect Personal API."""
 import os
+from contextlib import AsyncExitStack
 from contextlib import asynccontextmanager
 import secrets
 from functools import lru_cache
@@ -13,12 +14,19 @@ from datetime import date
 from typing import Literal
 
 
-from garmin_mcp import mcp, protected_mcp_app
+from garmin_mcp import ProtectedMCPApp, mcp
+from garmin_oauth import create_oauth_app
+
+
+oauth_app = create_oauth_app()
 
 
 @asynccontextmanager
 async def lifespan(app):
-    async with mcp.session_manager.run():
+    async with AsyncExitStack() as stack:
+        await stack.enter_async_context(mcp.session_manager.run())
+        if oauth_app is not None:
+            await stack.enter_async_context(oauth_app.lifespan(app))
         yield
 
 
@@ -26,7 +34,7 @@ app = FastAPI(title="Garmin Connect read-only bridge", docs_url=None, redoc_url=
               openapi_url=None, lifespan=lifespan)
 
 
-app.router.routes.append(Route("/mcp", endpoint=protected_mcp_app))
+app.router.routes.append(Route("/mcp", endpoint=ProtectedMCPApp(oauth_app)))
 
 
 def authorize(authorization: str | None):
@@ -142,3 +150,7 @@ def metrics(metric: Metric, start_date: date, end_date: date | None = None,
     path = metric_path(metric, start_date, end)
     return {"metric": metric, "start_date": start_date, "end_date": end,
             "source": "Garmin Connect Personal API", "data": garmin_json(path)}
+
+
+if oauth_app is not None:
+    app.mount("/", oauth_app)
