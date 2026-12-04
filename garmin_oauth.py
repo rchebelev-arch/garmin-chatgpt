@@ -52,6 +52,7 @@ def create_oauth_app():
         upstream_token_endpoint="https://github.com/login/oauth/access_token",
         upstream_client_id=client_id,
         upstream_client_secret=client_secret,
+        token_endpoint_auth_method="client_secret_post",
         token_verifier=OwnerTokenVerifier(),
         base_url=f"https://{host}",
         redirect_path="/auth/callback",
