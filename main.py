@@ -1,5 +1,6 @@
 """Read-only Garmin Connect API. Uses the official Garmin Connect Personal API."""
 import os
+from contextlib import asynccontextmanager
 import secrets
 from functools import lru_cache
 from urllib.parse import urlencode
@@ -7,11 +8,25 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 import json
 from fastapi import FastAPI, Header, HTTPException
+from starlette.routing import Route
 from datetime import date
 from typing import Literal
 
 
-app = FastAPI(title="Garmin Connect read-only bridge", docs_url=None, redoc_url=None, openapi_url=None)
+from garmin_mcp import mcp, protected_mcp_app
+
+
+@asynccontextmanager
+async def lifespan(app):
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Garmin Connect read-only bridge", docs_url=None, redoc_url=None,
+              openapi_url=None, lifespan=lifespan)
+
+
+app.router.routes.append(Route("/mcp", endpoint=protected_mcp_app))
 
 
 def authorize(authorization: str | None):

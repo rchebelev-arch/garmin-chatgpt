@@ -26,3 +26,19 @@
 [Garmin Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-api/)  
 [Настройка GPT Actions](https://help.openai.com/en/articles/9442513-configuring-actions-in-gpts)  
 [График вывода Custom GPTs](https://help.openai.com/en/articles/20001519-custom-gpt-retirement-and-migration-faq)
+
+## Подключение в Codex через MCP
+
+Сервер принимает MCP Streamable HTTP по адресу `https://ВАШ-ДОМЕН/mcp`. Каждый запрос авторизуется заголовком Bearer с тем же `API_TOKEN`, который задан в Railway. Для домена Railway сервер использует `RAILWAY_PUBLIC_DOMAIN`. Если запросы идут через собственный домен, укажите его в `MCP_HOST` без схемы и пути.
+
+В пользовательской конфигурации Codex добавьте:
+
+```toml
+[mcp_servers.garmin_personal]
+url = "https://ВАШ-ДОМЕН/mcp"
+bearer_token_env_var = "GARMIN_BRIDGE_TOKEN"
+```
+
+Задайте `GARMIN_BRIDGE_TOKEN` в окружении, из которого запускается Codex, со значением `API_TOKEN` из Railway. После перезапуска клиента настройка используется в новых чатах этого клиента. Этот способ требует, чтобы клиент Codex мог передавать Bearer-токен из своей конфигурации.
+
+Инструменты доступны только для чтения. Для конкретной ночи используется `get_garmin_sleep`, который возвращает подробный ответ Garmin за один день. `get_garmin_sleep_history` возвращает сводки за период. `list_garmin_activities` поддерживает пагинацию, а `get_garmin_activity` возвращает данные по ID тренировки. Доступные поля зависят от того, что записало устройство и что отдаёт Garmin Personal API.
