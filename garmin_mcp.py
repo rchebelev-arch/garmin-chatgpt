@@ -2,7 +2,9 @@
 
 import os
 import secrets
-from datetime import date
+from datetime import date, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from fastapi import HTTPException
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -47,11 +49,32 @@ def get_garmin_activity(activity_id: int) -> dict:
 
 
 @mcp.tool()
-def get_garmin_sleep(day: date) -> dict:
-    """Read the full daily sleep response Garmin provides, for one local date."""
+def get_garmin_sleep(day: date, include_health: bool = True) -> dict:
+    """Daily sleep and health: resting pulse, HRV, Body Battery, stress, fitness age and recent VO2 max. Set include_health=False for sleep alone."""
     from main import metrics
 
-    return metrics("sleep", day, authorization=_owner_header())
+    auth = _owner_header()
+    if not include_health:
+        return metrics("sleep", day, authorization=auth)
+
+    def read(key):
+        start = day - timedelta(days=30) if key == "vo2_max" else day
+        try:
+            item = metrics(key, start, day, authorization=auth)
+        except HTTPException as error:
+            if error.status_code in (401, 403):
+                raise
+            return {"metric": key, "status": "unavailable", "data": None}
+        if key == "vo2_max" and isinstance(item["data"], list):
+            item["data"] = [v for v in item["data"] if v]
+        return item
+
+    keys = ["sleep", "summary", "hrv", "fitness_age", "vo2_max"]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        result = dict(zip(keys, pool.map(read, keys)))
+    sleep = result.pop("sleep")
+    sleep["health"] = result
+    return sleep
 
 
 @mcp.tool()
@@ -73,7 +96,7 @@ def get_garmin_fit(activity_id: int, section: str = "record", offset: int = 0, l
 
 @mcp.tool()
 def get_garmin_metrics(metric: str, start_date: date, end_date: date | None = None) -> dict:
-    """Read up to 31 days: summary, sleep, hrv, body_battery, stress, steps, hydration, weight, weight_all, weight_goal, vo2_max, wellness_activities. One day: heart_rate, spo2, fitness_age, heart_rate_zones, nutrition."""
+    """Read up to 31 days: summary, sleep, hrv, body_battery, stress, steps, hydration, weight, weight_all, weight_goal, vo2_max, wellness_activities. One day: heart_rate, spo2, fitness_age, heart_rate_zones, nutrition, cycle_summary, cycle_day. Current only: profile_settings, activity_types (pass today)."""
     from main import metrics
     return metrics(metric, start_date, end_date, _owner_header())
 
@@ -93,6 +116,16 @@ def get_garmin_original(activity_id: int, offset: int = 0, size: int = 12000) ->
     return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
             "base64": base64.b64encode(data[offset:offset+size]).decode(),
             "next_offset": offset + size if offset + size < len(data) else None}
+
+
+@mcp.tool()
+def get_garmin_workouts(activity_id: int) -> dict:
+    """Read the structured workout associated with an activity, if recorded."""
+    from main import authorize, garmin_json
+    authorize(_owner_header())
+    if activity_id < 1:
+        raise ValueError("Invalid activity ID")
+    return {"source": "Garmin", "workouts": garmin_json(f"/activity-service/activity/{activity_id}/workouts")}
 
 
 def _owner_header() -> str:
