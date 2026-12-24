@@ -234,7 +234,7 @@ def activity(activity_id: int, authorization: str | None = Header(default=None))
     return {"activity": payload}
 
 
-Metric = Literal["vo2_max", "wellness_activities", "weight_all", "weight_goal", "nutrition", "summary", "sleep", "hrv", "heart_rate", "body_battery", "stress", "steps", "hydration", "weight", "spo2", "fitness_age", "heart_rate_zones"]
+Metric = Literal["profile_settings", "activity_types", "cycle_summary", "cycle_day", "vo2_max", "wellness_activities", "weight_all", "weight_goal", "nutrition", "summary", "sleep", "hrv", "heart_rate", "body_battery", "stress", "steps", "hydration", "weight", "spo2", "fitness_age", "heart_rate_zones"]
 
 
 def metric_path(metric: str, start: date, end: date) -> str:
@@ -243,6 +243,10 @@ def metric_path(metric: str, start: date, end: date) -> str:
     if span < 0 or span > 30:
         raise HTTPException(status_code=400, detail="Date range must be ordered and at most 31 days")
     single = {
+        "profile_settings": "/userprofile-service/userprofile/settings",
+        "activity_types": "/activity-service/activity/activityTypes/simple",
+        "cycle_summary": f"/periodichealth-service/menstrualcycle/summary/{a}",
+        "cycle_day": f"/periodichealth-service/menstrualcycle/dayview/{a}",
         "nutrition": f"/nutrition-service/food/logs/{a}",
         "heart_rate": f"/wellness-service/wellness/dailyHeartRate?date={a}",
         "spo2": f"/wellness-service/wellness/daily/spo2acclimation/{a}",
