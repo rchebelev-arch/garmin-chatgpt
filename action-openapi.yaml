@@ -1,55 +1,242 @@
 openapi: 3.1.0
 info:
-  title: My Garmin Connect workouts
-  version: 1.0.0
-servers:
-  - url: https://YOUR-DOMAIN.up.railway.app
-security:
-  - railwayBearer: []
+  title: Garmin Connect read-only bridge
+  version: 0.1.0
 paths:
+  /activity/{activity_id}/original:
+    get:
+      summary: Download
+      operationId: listGarminActivities
+      parameters:
+      - name: activity_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Activity Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /activity/{activity_id}/fit:
+    get:
+      summary: Fit Data
+      operationId: downloadGarminOriginal
+      parameters:
+      - name: activity_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Activity Id
+      - name: section
+        in: query
+        required: false
+        schema:
+          type: string
+          default: all
+          title: Section
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 250
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /activities:
     get:
-      operationId: listGarminActivities
-      summary: List workouts from my Garmin Connect account
+      summary: Activities
+      operationId: getGarminFit
       parameters:
-        - name: limit
-          in: query
-          schema: {type: integer, minimum: 1, maximum: 100, default: 10}
-        - name: start
-          in: query
-          schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 10
+          title: Limit
+      - name: start
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+          title: Start
       responses:
         '200':
-          description: List of workouts
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: object
-                properties:
-                  activities:
-                    type: array
-                    items: {type: object, additionalProperties: true}
+                additionalProperties: true
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /activity/{activity_id}:
     get:
+      summary: Activity
       operationId: getGarminActivity
-      summary: Get the details of a workout by Garmin activity ID
       parameters:
-        - name: activity_id
-          in: path
-          required: true
-          schema: {type: integer, minimum: 1}
+      - name: activity_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Activity Id
       responses:
         '200':
-          description: Workout details
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: object
-                properties:
-                  activity: {type: object, additionalProperties: true}
+                additionalProperties: true
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /metrics/{metric}:
+    get:
+      summary: Metrics
+      operationId: getGarminHealth
+      parameters:
+      - name: metric
+        in: path
+        required: true
+        schema:
+          enum:
+          - vo2_max
+          - wellness_activities
+          - weight_all
+          - weight_goal
+          - nutrition
+          - summary
+          - sleep
+          - hrv
+          - heart_rate
+          - body_battery
+          - stress
+          - steps
+          - hydration
+          - weight
+          - spo2
+          - fitness_age
+          - heart_rate_zones
+          type: string
+          title: Metric
+      - name: start_date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Start Date
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
-  schemas: {}
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
   securitySchemes:
     railwayBearer:
       type: http
       scheme: bearer
+servers:
+- url: https://YOUR-DOMAIN.up.railway.app
+security:
+- railwayBearer: []
+
