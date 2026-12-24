@@ -62,6 +62,39 @@ def get_garmin_sleep_history(start_date: date, end_date: date) -> dict:
     return metrics("sleep", start_date, end_date, authorization=_owner_header())
 
 
+@mcp.tool()
+def get_garmin_fit(activity_id: int, section: str = "record", offset: int = 0, limit: int = 100) -> dict:
+    """Read FIT messages by name (record, lap, session, time_in_zone, device_info, all). Follow next_offset until null."""
+    from main import fit_data
+    if offset < 0 or not 1 <= limit <= 500:
+        raise ValueError("Invalid pagination")
+    return fit_data(activity_id, section, offset, limit, _owner_header())
+
+
+@mcp.tool()
+def get_garmin_metrics(metric: str, start_date: date, end_date: date | None = None) -> dict:
+    """Read up to 31 days: summary, sleep, hrv, body_battery, stress, steps, hydration, weight, weight_all, weight_goal, vo2_max, wellness_activities. One day: heart_rate, spo2, fitness_age, heart_rate_zones, nutrition."""
+    from main import metrics
+    return metrics(metric, start_date, end_date, _owner_header())
+
+
+@mcp.tool()
+def get_garmin_original(activity_id: int, offset: int = 0, size: int = 12000) -> dict:
+    """Read original Garmin file in base64 chunks. Decode each independently, follow next_offset and verify SHA256."""
+    import base64
+    import hashlib
+    from main import authorize, original
+    authorize(_owner_header())
+    if offset < 0 or not 1 <= size <= 24000:
+        raise ValueError("Invalid byte range")
+    data = original(activity_id)
+    if offset >= len(data):
+        raise ValueError("Offset outside file")
+    return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+            "base64": base64.b64encode(data[offset:offset+size]).decode(),
+            "next_offset": offset + size if offset + size < len(data) else None}
+
+
 def _owner_header() -> str:
     return f"Bearer {os.environ['API_TOKEN']}"
 
