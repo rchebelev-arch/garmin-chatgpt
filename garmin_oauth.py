@@ -8,7 +8,7 @@ from fastmcp.server.auth import AccessToken, OAuthProxy, TokenVerifier
 from mcp.types import ToolAnnotations
 
 from garmin_mcp import (
-    get_garmin_activity,
+    get_garmin_activity, get_garmin_fit, get_garmin_metrics, get_garmin_original,
     get_garmin_sleep,
     get_garmin_sleep_history,
     list_garmin_activities,
@@ -64,6 +64,6 @@ def create_oauth_app():
         token_expiry_threshold_seconds=60,
     )
     server = FastMCP("Garmin Connect Personal", auth=auth)
-    for tool in (list_garmin_activities, get_garmin_activity, get_garmin_sleep, get_garmin_sleep_history):
+    for tool in (list_garmin_activities, get_garmin_activity, get_garmin_sleep, get_garmin_sleep_history, get_garmin_fit, get_garmin_metrics, get_garmin_original):
         server.tool(tool, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
     return server.http_app(path="/mcp", stateless_http=True, json_response=True)
